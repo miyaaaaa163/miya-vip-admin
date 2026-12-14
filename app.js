@@ -1,8 +1,16 @@
+(() => {
 'use strict';
-const URL = 'https://sdbqcljungwyevajqded.supabase.co';
-const KEY = 'sb_publishable_aFqtfp9Y54XeReQG8RWg-w_fPp_xmIi';
+const SUPABASE_URL = 'https://sdbqcljungwyevajqded.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_aFqtfp9Y54XeReQG8RWg-w_fPp_xmIi';
 const $ = id => document.getElementById(id);
-const client = window.supabase?.createClient(URL, KEY, {auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
+let client = null;
+let initializationError = '';
+try {
+  if (!window.supabase?.createClient) throw Error('Supabase 函式庫載入失敗，請檢查網路或瀏覽器阻擋設定。');
+  client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
+} catch (error) {
+  initializationError = '登入元件初始化失敗：' + (error?.message || '未知錯誤');
+}
 const titles={overview:'營運總覽',members:'會員管理',orders:'訂單紀錄',plans:'方案與價格',activity:'操作紀錄',errors:'異常紀錄',settings:'系統設定'};
 const labels={pending_payment:'等待付款',pending_activation:'等待啟用',pending_join:'等待入群',active:'有效會員',expired:'已到期',cancelled:'已取消',refunded:'已退款'};
 let data={}, view='overview', page=0, search='', filter='', generation=0, userId=null;
@@ -35,8 +43,9 @@ if(view==='activity'){table(['時間','操作','會員資料 ID'],[...data.activ
 if(view==='errors'){table(['時間','來源','錯誤代碼','處理狀態'],[...data.error_logs].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).map(a=>[time(a.created_at),a.source,a.error_code,a.is_resolved?'已處理':'待處理']));note('為避免錯誤內容含憑證或個資，暫不顯示完整訊息。');}
 if(view==='settings'){table(['設定','值','說明'],data.system_settings.map(s=>[s.key,typeof s.value==='object'?JSON.stringify(s.value):s.value,s.description]));note('僅顯示非敏感設定；正式自動化尚未啟用。');}
 if(focus&&input){input.focus();try{input.setSelectionRange(input.value.length,input.value.length);}catch{}}}
-$('login-form').addEventListener('submit',async e=>{e.preventDefault();if(!client)return;$('login-button').disabled=true;$('login-error').textContent='';try{const r=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('password').value='';if(r.error)throw Error('登入失敗，請確認信箱、密碼及帳號驗證狀態。');const admin=await checkAdmin();userId=admin.user_id;$('admin-name').textContent=`${admin.display_name||'管理員'} · ${admin.role}`;$('login').hidden=true;$('dashboard').hidden=false;view='overview';page=0;search='';filter='';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.view===view));await load();}catch(e){await client.auth.signOut({scope:'local'}).catch(()=>{});clearSession(e.message);}finally{$('login-button').disabled=false;}});
+$('login-form').addEventListener('submit',async e=>{e.preventDefault();if(!client){$('login-error').textContent=initializationError||'登入元件尚未就緒。';return;}$('login-button').disabled=true;$('login-error').textContent='正在驗證登入…';try{const r=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('password').value='';if(r.error)throw Error('登入失敗：'+(r.error.code==='invalid_credentials'?'信箱或密碼不正確。':r.error.message));const admin=await checkAdmin();userId=admin.user_id;$('admin-name').textContent=`${admin.display_name||'管理員'} · ${admin.role}`;$('login').hidden=true;$('dashboard').hidden=false;view='overview';page=0;search='';filter='';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.view===view));await load();}catch(e){await client.auth.signOut({scope:'local'}).catch(()=>{});clearSession(e.message);}finally{$('login-button').disabled=false;}});
 $('logout').onclick=async()=>{clearSession();try{await client.auth.signOut({scope:'local'});}catch{}};
 $('refresh').onclick=load;
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b)return;view=b.dataset.view;search='';filter='';page=0;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('selected',x===b));render();});
-if(!client){$('login-error').textContent='Supabase 函式庫載入失敗，請檢查網路後重新整理。';$('login-button').disabled=true;}else{client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&userId)clearSession('登入已結束，請重新登入。');});}
+if(!client){$('login-error').textContent=initializationError;$('login-button').disabled=true;}else{client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&userId)clearSession('登入已結束，請重新登入。');});$('login-error').textContent='';$('login-button').disabled=false;}
+})();
