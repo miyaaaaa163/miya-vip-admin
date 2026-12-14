@@ -1,14 +1,4 @@
-MIYA VIP V2.0 — 管理後台 0.1（唯讀測試版）
-
-部署：將 index.html、style.css、app.js 放在同一網站目錄。建議建立獨立的靜態網站，不要覆蓋原本販售網站。使用 HTTPS，並保持原本 n8n 工作流程 Published。
-
-登入：使用在 miya-vip-v2 的 Supabase Authentication 建立的管理員信箱及密碼。admin_users 需有該 UID、role 為 owner/admin、is_active=true。頁面不提供註冊功能，重新整理需要登入。依賴網路與 Supabase JS CDN。
-
-功能：唯讀總覽、會員及訂單搜尋、方案、操作與錯誤紀錄、非敏感系統設定。資料庫內尚未匯入舊會員時，會員、訂單及營收顯示零是正常的。三筆方案應為 599、1099、3399。統計以目前資料庫內容計算，不代表正式綠界對帳結果。
-
-安全：僅使用公開 publishable key；沒有 service_role、Bot Token、綠界金鑰或資料庫密碼。資料安全由 Supabase RLS 與 GRANT 保護，不可停用 RLS。此版本沒有寫入、付款、Telegram 或資料遷移功能。不要在 GitHub 上傳原始 n8n JSON 或私密金鑰。
-
-驗收：1. 正確管理員登入；2. 可讀取三個方案；3. 未授權帳號無法進入；4. 登出清空畫面；5. 確認正式網站及 n8n 未受影響。程式已經過 JavaScript 語法檢查，尚未以真實帳號測試。
-
-
-V0.1.1：修正全域 URL 命名衝突，加入初始化與登入錯誤提示，登入按鈕在初始化成功後才啟用。維持唯讀、重新整理需重新登入，不修改資料庫或正式流程。
+MIYA VIP V2.0 — 管理後台 V0.2（獨立測試版）
+先在 miya-vip-v2 SQL Editor 執行另外提供的 Miya_VIP_V2_0.2_Admin_RPC.sql，再更新 GitHub 的三個網頁檔案。不要將正式 n8n JSON 或任何私密金鑰上傳 GitHub。
+V0.2 新增：owner 可修改測試方案價格與販售狀態、建立或延長測試會員（ManualTest 訂單、零元、未付款、pending_join）、操作紀錄。資料表維持 RLS，不開放直接寫入。兩個 RPC 均檢查 owner、test 環境及 automation_enabled=false。新增或延長測試資格不會呼叫 Telegram、不會改變正式網站、不會產生綠界付款。
+測試：先將 plan_30 由 599 改 600，確認重整後仍是 600，再改回 599；新增使用測試帳號 ID 的 30 天資格，再延長 7 天，檢查訂單、效期及操作紀錄。尚未使用真實 Supabase 執行驗證，請勿切換為正式環境。既有正式會員系統保持原樣。
